@@ -1,0 +1,4 @@
+# Downloads (BOSS Tone Studio, FxFloorBoard, firmware) and local reference data – not redistributed
+/data/
+tools/__pycache__/
+/screenshots/

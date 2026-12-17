@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KATANA MkII · Web Tone Studio</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%2333d6ff' stroke-width='2.4'/%3E%3Cpath d='M8 8V2.6' stroke='%2333d6ff' stroke-width='2.4'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>KATANA</b><span>MkII</span><small>WEB TONE STUDIO</small><em class="beta" title="Beta: tested on a KATANA MkII head – back up your patches before writing">BETA</em></div>
+  <nav id="nav">
+    <button data-view="editor" class="active"><i class="ico ico-knob"></i>EDITOR</button>
+    <button data-view="library"><i class="ico ico-list"></i>LIBRARIAN</button>
+    <button data-view="system"><i class="ico ico-gear"></i>SYSTEM</button>
+    <button data-view="tools"><i class="ico ico-tool"></i>TOOLS</button>
+  </nav>
+  <div class="conn">
+    <span id="status" class="status off">not connected</span>
+    <button id="btnConnect" class="primary">CONNECT</button>
+    <button id="btnDemo">DEMO</button>
+    <button id="btnWrite" class="outline" disabled>WRITE</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside id="patches" class="patches" aria-label="Patches"></aside>
+  <main id="main">
+    <section class="welcome" id="welcome">
+      <h1>KATANA MkII <span>Web Tone Studio</span></h1>
+      <p>Connect the Katana via USB and switch it on, then click <b>CONNECT</b>. The browser asks once for MIDI/SysEx permission.</p>
+      <p class="muted">Runs in Chrome, Chromium, Brave, Edge and Firefox ≥ 108. Do not connect at the same time as BOSS Tone Studio.
+        No amp? <b>DEMO</b> shows all features with a simulated device.</p>
+      <p class="muted"><b>Beta:</b> WRITE and the librarian overwrite slots on the amp – save a backup first.
+        Free software under the GPL v3; parameter data from Katana FxFloorBoard (GPL v3).
+        Not affiliated with Roland/BOSS. Support: <a href="https://ko-fi.com/datenpirat" target="_blank" rel="noopener">ko-fi.com/datenpirat</a></p>
+    </section>
+  </main>
+</div>
+
+<footer class="foot">
+  <details id="logwrap"><summary>SysEx monitor</summary><div id="log" class="log"></div></details>
+  <span id="hint" class="hint"></span>
+</footer>
+<script type="module" src="app.js"></script>
+<script src="https://storage.ko-fi.com/cdn/scripts/overlay-widget.js"></script>
+<script>
+  if (window.kofiWidgetOverlay) {
+    kofiWidgetOverlay.draw('datenpirat', {
+      'type': 'floating-chat',
+      'floating-chat.donateButton.text': 'Tip Me',
+      'floating-chat.donateButton.background-color': '#f45d22',
+      'floating-chat.donateButton.text-color': '#fff'
+    });
+    // keep the button above the footer (SysEx monitor, taller when expanded)
+    const foot = document.querySelector('footer.foot');
+    new ResizeObserver(() => document.documentElement.style.setProperty('--kofi-bottom', `${foot.offsetHeight + 12}px`)).observe(foot);
+  }
+</script>
+</body>
+</html>
