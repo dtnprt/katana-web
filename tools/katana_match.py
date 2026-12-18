@@ -34,7 +34,7 @@ SETS = {'high': [24, 23, 31, 32, 4, 6, 7, 21, 22, 16],
         'crunch': [11, 30, 23, 32, 18, 13, 3, 2, 12, 10],
         'clean': [8, 29, 9, 0, 12, 11, 30]}
 PRM = {'type': 0x21, 'gain': 0x22, 'bass': 0x24, 'middle': 0x25, 'treble': 0x26, 'presence': 0x27, 'volume': 0x28,
-       'boost': 0x10, 'btype': 0x11, 'bdrive': 0x12, 'blevel': 0x17, 'ns': 5 * 128 + 0x66,
+       'boost': 0x10, 'btype': 0x11, 'bdrive': 0x12, 'btone': 0x14, 'blevel': 0x17, 'ns': 5 * 128 + 0x66,
        'eq2': 0x60, 'eq2sel': 0x61}
 GEQ = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]       # EQ 2, graphic mode: raw 24 = 0 dB, ±24 dB
 GEQ_ADDR = 0x6D
@@ -137,6 +137,10 @@ def main():
     ap.add_argument('--name', required=True, help='patch name (max 16 characters)')
     ap.add_argument('--slot', choices=list(SLOTS), help='also store to this channel (old one is backed up)')
     ap.add_argument('--set', choices=list(SETS), default='high', help='amp types to try')
+    ap.add_argument('--types', help='amp type numbers to try instead of --set, e.g. 20,21,23')
+    ap.add_argument('--eq', help='start values bass,middle,treble,presence (0-100), e.g. from the profile notes')
+    ap.add_argument('--gain', type=int, default=70, help='start gain for the amp type scan')
+    ap.add_argument('--ts', help='tube screamer in front from the start: drive,tone,level (tone -50..50)')
     ap.add_argument('--di', default=str(ROOT / 'reamp/di_take2.wav'))
     ap.add_argument('--start', type=float, default=3.0); ap.add_argument('--len', type=float, default=15.0)
     ap.add_argument('--boost', type=float, default=10.0, help='DI playback gain in dB')
@@ -196,17 +200,24 @@ def main():
         cur.pop('eq2', None); cur.pop('eq2sel', None)
         best = (trial()[0], dict(cur))
     else:
-        base = dict(gain=70, bass=50, middle=50, treble=50, presence=50, volume=a.volume, boost=0, btype=12, bdrive=10, blevel=80)
-        res = {t: trial(**dict(base, type=t))[0] for t in SETS[a.set]}           # amp type
+        base = dict(gain=a.gain, bass=50, middle=50, treble=50, presence=50, volume=a.volume,
+                    boost=0, btype=12, bdrive=10, btone=50, blevel=80)
+        if a.eq:
+            base.update(zip(('bass', 'middle', 'treble', 'presence'), map(int, a.eq.split(','))))
+        if a.ts:
+            d_, t_, l_ = map(int, a.ts.split(','))
+            base.update(boost=1, btype=12, bdrive=d_, btone=t_ + 50, blevel=l_)
+        types = [int(t) for t in a.types.split(',')] if a.types else SETS[a.set]
+        res = {t: trial(**dict(base, type=t))[0] for t in types}                 # amp type
         top = sorted(res, key=res.get)[:2]
         best = (min(res.values()), dict(base, type=top[0]))
         for t in top:                                                            # gain
-            for g in (40, 55, 85):                                      # past ~85 it gets muddy by ear
+            for g in sorted({max(20, a.gain - 25), max(20, a.gain - 12), min(85, a.gain + 12), 85} - {a.gain}):  # >85 muddy
                 d, _ = trial(**dict(base, type=t, gain=g))
                 if d < best[0]:
                     best = (d, dict(base, type=t, gain=g))
         if a.set == 'high' or best[1]['gain'] >= 85:    # tube screamer in front: tighter lows (as most high-gain captures)
-            for bt, bd in ((12, 10), (12, 30), (1, 60)):
+            for bt, bd in (((12, 0), (12, 20)) if a.ts else ((12, 10), (12, 30), (1, 60))):
                 for g in (60, 75, 85):
                     cand = dict(best[1], boost=1, btype=bt, bdrive=bd, gain=g)
                     d, _ = trial(**cand)
