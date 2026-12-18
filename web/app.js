@@ -191,7 +191,7 @@ function renderEditor() {
     el('span', { className: 'slot' }, `[${SLOT_NAMES[S.client.channel] ?? '?'}]`), name,
     el('span', { className: 'dirty', hidden: !S.dirty }, '● EDITED'), sub));
   if (S.sub === 'fx') { m.append(ampSection(), chainSection(), el('div', { id: 'fxsect' })); renderFx(); }
-  else if (S.sub === 'assign') m.append(listView([6, 7, 8, 9, 10, 11, 12, 13, 14, 15], p => p.p >= 7 || (p.p === 6 && p.o >= 0x3E && p.o <= 0x42), true));
+  else if (S.sub === 'assign') m.append(assignView());
   else m.append(listView([...Array(16).keys()], () => true, false));
 }
 
@@ -369,9 +369,13 @@ function listView(pages, filter, open) {
     const sec = (p.g || p.b).replace(/:$/, '').replace(/\s+\d{3,}$/, '');
     (sections.get(sec) || sections.set(sec, []).get(sec)).push(p);
   }
+  return sectionsView([...sections].map(([sec, items]) => [sec, groupCards(items, open)]));
+}
+// Sections [[title, cards]] with a search field and expand/collapse
+function sectionsView(sections) {
   const search = el('input', { className: 'search', placeholder: 'Search parameters …', type: 'search' });
   const wrap = el('div');
-  for (const [sec, items] of sections) wrap.append(el('div', { className: 'lsec' }, el('h3', { className: 'secttl' }, sec), el('div', { className: 'cards' }, groupCards(items, open))));
+  for (const [sec, cards] of sections) if (cards.length) wrap.append(el('div', { className: 'lsec' }, el('h3', { className: 'secttl' }, sec), el('div', { className: 'cards' }, cards)));
   search.oninput = () => {
     const q = search.value.trim().toLowerCase();
     wrap.querySelectorAll('.row').forEach(r => { r.hidden = !!q && !r.dataset.q.includes(q); });
@@ -380,6 +384,41 @@ function listView(pages, filter, open) {
   };
   const tgl = el('button', { textContent: 'Expand / collapse all', onclick: () => { const c = [...wrap.querySelectorAll('details.card')]; const o = c.some(x => x.open); c.forEach(x => { x.open = !o; }); } });
   return el('div', {}, el('div', { className: 'toolbar' }, search, tgl), wrap);
+}
+const card = (name, items, open = true) => el('details', { className: 'card', open },
+  el('summary', {}, name, el('span', { className: 'cnt' }, items.length)), el('div', { className: 'body' }, items.map(p => row(p, tio))));
+// Same parameter with another label (watchers/writes go by address, so a copy is fine)
+const as = (p, n) => p && { ...p, n };
+
+// ---- Assigns: foot switches, expression pedals, then one card per effect ----
+const PEDALS = [['ExpPedalAsgn', 'EXP pedal'], ['GafcExp1Asgn', 'GA-FC EXP1'], ['GafcExp2Asgn', 'GA-FC EXP2'], ['GafcExp3Asgn', 'GA-FC EXP3'],
+  ['GafcExExp1Asgn', 'GA-FC EX EXP1'], ['GafcExExp2Asgn', 'GA-FC EX EXP2'], ['GafcExExp3Asgn', 'GA-FC EX EXP3']];
+function assignView() {
+  const ok = p => p && visible(p);
+  const of = b => S.DATA.params.filter(p => p.b === b && visible(p));
+  const ctrl = d => S.DATA.params.filter(p => p.b === 'CtrlAsgn' && p.d === d && visible(p));
+  const pick = (list, re) => list.find(p => re.test(p.n || ''));
+  const gafc = ctrl('GAFC'), gafcEx = ctrl('GAFC-EX');
+  const fs = [
+    card('Foot switch jack (FS-6 / FS-7)', of('FsAsgn').map(p => as(p, p.n.replace('FS1 ', '') + (/Tip/.test(p.n) ? ' (switch 1)' : ' (switch 2)')))),
+    card('GA-FC', [as(P(6, 0x41), 'FS1'), as(P(6, 0x42), 'FS2'), as(pick(gafc, /FS3/), 'FS3')].filter(ok)),
+    card('GA-FC EX', gafcEx.filter(p => /FS/.test(p.n)).map(p => as(p, p.n.replace(' Switch', '')))),
+  ];
+  const exp = [
+    card('EXP pedal jack', [as(P(6, 0x3E), 'EXP pedal')].filter(ok)),
+    card('GA-FC', [as(P(6, 0x3F), 'EXP1'), as(P(6, 0x40), 'EXP2'), as(pick(gafc, /EXP3/), 'EXP3')].filter(ok)),
+    card('GA-FC EX', gafcEx.filter(p => /EXP/.test(p.n)).map(p => as(p, p.n.replace(' Pedal', '')))),
+  ];
+  const knobs = of('KnobAsgn'), pedals = PEDALS.map(([b, n]) => {
+    const mm = [];   // min/max pairs, grouped by effect in memory order
+    for (const p of of(b + 'MinMax')) { const g = mm[mm.length - 1]; if (g && g.d === p.d) g.ps.push(p); else mm.push({ d: p.d, ps: [p] }); }
+    return { n, targets: of(b), mm };
+  });
+  const fx = knobs.map((k, i) => card(k.n, [as(k, 'Knob'), ...pedals.flatMap(({ n, targets, mm }) => [
+    as(targets[i], n), ...(mm[i]?.ps || []).map(p => as(p, `${n} ${(p.n || '').toLowerCase()}`))])].filter(Boolean), false));
+  const rest = S.DATA.params.filter(p => (p.b === 'Patch_Mk2V2' || /^Contour\(/.test(p.b)) && visible(p));
+  return sectionsView([['FOOT SWITCHES', fs.filter(c => c.querySelector('.row'))], ['EXPRESSION PEDALS', exp.filter(c => c.querySelector('.row'))],
+    ['EFFECTS – KNOB & PEDAL ASSIGN', fx], ['SOLO / CONTOUR', groupCards(rest, true)]]);
 }
 
 // ---- LIBRARIAN ----
@@ -552,6 +591,38 @@ function renderTools() {
   out.textContent = chainTxt();
 }
 
+// ---- Experimental mode: unlock parameters the MK2 does not use (range from midi.xml, data field 'exp') ----
+const EXP_KEY = 'katana-web.experimental';
+function applyExperimental(on) {
+  for (const p of [...S.DATA.params, ...S.DATA.system]) {
+    if (!p.exp) continue;
+    if (on && !p._std) {
+      p._std = Object.fromEntries(['lo', 'hi', 'ofs', 'e', 'u', 'x', 's', 'n', 'd', 'init', 'fixed'].map(k => [k, p[k]]));
+      const raw = p.init + p.ofs;
+      for (const k of ['e', 'u', 'x']) delete p[k];
+      Object.assign(p, p.exp, { fixed: false, xp: true, d: (p.d || '').replace(/\s*\(NIU\)/, '') });
+      p.init = raw - p.ofs;
+    } else if (!on && p._std) {
+      for (const k of ['lo', 'hi', 'ofs', 'e', 'u', 'x', 's', 'n', 'd', 'init', 'fixed', 'xp']) delete p[k];
+      Object.assign(p, Object.fromEntries(Object.entries(p._std).filter(([, v]) => v !== undefined)));
+      delete p._std;
+    }
+  }
+  S.exp = on; document.body.classList.toggle('exp', on);
+  $('btnExp').classList.toggle('on', on); $('btnExp').textContent = on ? '⚠ EXPERIMENTAL' : 'EXPERIMENTAL';
+}
+$('btnExp').onclick = async () => {
+  if (!S.DATA) return;
+  if (!S.exp && !(await confirmDlg('Experimental mode',
+    'Shows parameters that exist in the KATANA MkII memory but are not used by its firmware or by BOSS Tone Studio – ' +
+    'e.g. mic/cabinet settings, a 3-way gain switch and USB options. They are probably meant for other models such as the KATANA Artist.\n\n' +
+    'Values outside the normal range may cause unexpected sound, loud volume jumps or odd behaviour, and they are stored with the patch when you WRITE. ' +
+    'Turn the volume down and back up your patches first. Use at your own risk.', 'Enable'))) return;
+  applyExperimental(!S.exp); localStorage.setItem(EXP_KEY, S.exp ? '1' : '');
+  render();
+  toast(S.exp ? 'Experimental parameters unlocked (marked orange).' : 'Experimental parameters hidden again.');
+};
+
 // ---- Startup -----------------------------------------------------------------------------------
 document.querySelectorAll('#nav button').forEach(b => { b.onclick = () => { S.view = b.dataset.view; render(); }; });
 $('btnConnect').onclick = () => connect().catch(e => { setStatus('error', 'err'); toast(e.message || String(e), 'err'); });
@@ -561,6 +632,7 @@ $('btnWrite').onclick = () => S.connected && writeDialog();
   try { S.DATA = await (await fetch('data/katana_mk2.json')).json(); }
   catch { $('main').replaceChildren(el('section', { className: 'welcome' }, el('h1', {}, 'Data missing'), el('p', {}, 'web/data/katana_mk2.json is missing. Run tools/build_data.sh once (see README).'))); return; }
   S.BY = new Map(S.DATA.params.map(p => [key(p), p]));
+  if (localStorage.getItem(EXP_KEY)) applyExperimental(true);
   // Amp type in plain lists: panel amps, their variants, a line, then the sneaky amps
   setArrange(P(0, 0x21), list => {
     const a = AMPS(), at = v => a.panel.indexOf(a.baseOf.get(v) ?? v) + (a.baseOf.has(v) ? 10 : 0);

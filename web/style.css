@@ -231,3 +231,13 @@ details.card .eqbank { border-top: 1px solid rgba(255,255,255,.04); margin-top: 
 .ampsel { display: flex; gap: 8px; align-items: center; }
 .ampsel button.tgl { min-width: 0; font-size: 11px; letter-spacing: .08em; }
 .ampsel button.tgl:disabled { opacity: .35; }
+
+/* ---- Experimental mode ---- */
+#btnExp.on { color: #1a0e00; background: var(--warn); border-color: var(--warn); font-weight: 700; }
+body.exp #main::before { content: '⚠ EXPERIMENTAL MODE – orange controls are parameters the KATANA MkII does not officially use. Back up your patches; turn the volume down.';
+  display: block; margin: -4px 0 14px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 4px; color: var(--warn); background: rgba(255,176,46,.08); font-size: 12px; letter-spacing: .04em; }
+.xp .lbl, .row.xp .lab, .knob.xp .lbl { color: var(--warn); }
+.knob.xp .dial { box-shadow: 0 0 0 2px var(--warn), 0 2px 6px rgba(0,0,0,.6); }
+select.sel.xp, button.tgl.xp { border-color: var(--warn); }
+.row.xp input[type=range] { accent-color: var(--warn); }
+button.tgl.xp.on { color: #1a0e00; background: var(--warn); border-color: var(--warn); }

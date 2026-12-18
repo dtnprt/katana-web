@@ -208,7 +208,8 @@ export class KatanaClient {
   drain() { return new Promise(res => { const t = () => (this._timer || this._queue.length) ? setTimeout(t, 20) : res(); t(); }); }
   setEditorMode(on) { this.send(dt1(ADDR_EDITOR_MODE, [on ? 1 : 0], this.dev)); }
   async readChannel() { this.send(rq1(ADDR_CHANNEL, 2, this.dev)); await this._quiet(150, 1500); return this.channel; }
-  selectChannel(n) { this.send(dt1(ADDR_PATCH_SELECT, [0x00, n], this.dev)); }
+  // Like BTS: its patch list writes the current patch number (System%Info, 00 01 00 00); 7F 00 01 00 is ignored by the amp
+  selectChannel(n) { this.send(dt1(ADDR_CHANNEL, [0x00, n], this.dev)); }
   // Reads 1 byte (level/revision) and returns it
   async readByte(addr) {
     const lin = toLinear(addr); let got = null;
@@ -270,7 +271,7 @@ export class MockAmp {
       }
     } else {
       if (lin === toLinear(ADDR_EDITOR_MODE)) this.editor = p.data[0] === 1;
-      else if (lin === toLinear(ADDR_PATCH_SELECT)) { this.channel = p.data[1]; this.mem.set(this.user(this.channel)); }
+      else if (lin === toLinear(ADDR_CHANNEL) || lin === toLinear(ADDR_PATCH_SELECT)) { this.channel = p.data[1]; this.mem.set(this.user(this.channel)); }
       else if (lin === toLinear(ADDR_WRITE_SLOT)) { this.user(p.data[1]).set(this.mem); this.channel = p.data[1]; }
       else { const r = this._find(lin); if (r) { r.buf.set(p.data.subarray(0, r.buf.length - (lin - r.lin)), lin - r.lin); this.onWrite?.(lin, p.data, r); } }
     }

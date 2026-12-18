@@ -164,7 +164,8 @@ The active type mirrors the memory of the selected color. Changing the type ther
 | Editor mode on / off | DT1 `7F 00 00 01` ⇒ `01` / `00` | BTS, FxFloorBoard |
 | Read editor revision | RQ1 `7F 00 00 03`, size 1 | BTS |
 | Read current patch number | RQ1 `00 01 00 00`, size 2 ⇒ DT1 `00 nn` | BTS, FxFloorBoard |
-| Select channel/patch | DT1 `7F 00 01 00` ⇒ `00 nn` | BTS (`PATCH_SELECT`), Katatone |
+| Select channel/patch | DT1 `00 01 00 00` ⇒ `00 nn` | BTS (patch list bound to `System%Info`) |
+| ~~Select channel/patch~~ | DT1 `7F 00 01 00` ⇒ `00 nn` – **no effect on the MkII** (tested) | BTS (`PATCH_SELECT`, unused), Katatone |
 | Save temp buffer to slot | DT1 `7F 00 01 04` ⇒ `00 nn` | BTS (`PATCH_WRITE`), FxFloorBoard |
 | Clear/initialize temp buffer | DT1 `7F 01 00 03` | BTS (`PATCH_TEMP_CLEAR`) ⚠ effect untested |
 
@@ -204,7 +205,7 @@ Timeout for an RQ1 reply: 15 s (BTS); an error at level/identity usually means "
 ```
 Editor mode on (dev 00)    F0 41 10 00 00 00 33 12 7F 00 00 01 01 7F F7
 Read patch number          F0 41 10 00 00 00 33 11 00 01 00 00 00 00 00 02 7D F7
-Select channel A1          F0 41 10 00 00 00 33 12 7F 00 01 00 00 01 7F F7
+Select channel A1          F0 41 10 00 00 00 33 12 00 01 00 00 00 01 7E F7
 Booster on                 F0 41 10 00 00 00 33 12 60 00 00 10 01 0F F7      (Σ = 60+10+01 = 0x71 → chk = 128−113 = 0F)
 Delay 1 time 400 ms        F0 41 10 00 00 00 33 12 60 00 05 02 03 10 06 F7   (400 = 3·128 + 16)
 ```

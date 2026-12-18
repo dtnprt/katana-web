@@ -12,7 +12,7 @@ Block layout (names = .tsl keys, offsets, lengths) is the amp's memory layout as
 Usage: python3 -I tools/extract_params_gpl.py <FxFloorBoard source dir> web/data/katana_mk2.json
 The files are only read as data, nothing is executed.
 """
-import json, os, sys
+import json, os, re, sys
 import xml.etree.ElementTree as ET
 
 # (name, linear offset, length) – linear offset = page·128 + offset within the page
@@ -121,6 +121,24 @@ def make(rec, v, init_raw):
     if scaled: q['x'] = [v['dmin'], v['dmax'], v['r1'] - v['r0']]   # display = x0 + (raw-ofs)·(x1-x0)/x2 (0.5 dB steps, ×2 % …)
     return q
 
+def pretty(rec):
+    """Readable name for NIU entries (e.g. PRM_PREAMP_A_MIC_TYPE (NIU) → Mic Type)."""
+    t = re.sub(r'\(NIU\)', '', rec.get('d') or '').strip().rstrip(':')
+    t = re.sub(r'^PRM_(PREAMP_A_|SPCUSTOM_A_)?', '', t).replace('_', ' ').strip()
+    t = {'MIC DIS': 'MIC DISTANCE', 'MIC POS': 'MIC POSITION', 'SP TYPE': 'SPEAKER TYPE', 'SP NUM': 'SPEAKER NUMBER',
+         'SIZE': 'CABINET SIZE', 'CABINET': 'CABINET TYPE'}.get(t, t)
+    return t.title() if t.isupper() else t
+
+def with_exp(q, rec, full, raw):
+    """Locked parameter q gets its midi.xml range as 'exp' (only offered in the editor's experimental mode)."""
+    if full is None or full['rmax'] == full['rmin']: return q
+    f = make(rec, full, raw)
+    q['exp'] = {k: f[k] for k in ('lo', 'hi', 'ofs', 'e', 'u', 'x', 's') if k in f}
+    if not q.get('n'):
+        where = '%02X:%02X' % (rec['p'], rec['o']) if 'p' in rec else ' '.join('%02X' % x for x in rec['a'])
+        q['exp']['n'] = pretty(rec) or 'Unknown ' + where
+    return q
+
 def block_of(lin):
     for name, off, size in BLOCKS:
         if off <= lin < off + size: return name
@@ -146,14 +164,15 @@ def main(src, outp):
                 if v is None: continue
                 raw = pmem.get((0, lin))
                 if v['s'] == 2 and raw is not None: raw = raw * 128 + pmem.get((0, lin + 1), 0)
-                rec = texts(p)
+                rec = texts(p); full = None
                 if (page, off) in UNUSED or 'NIU' in rec.get('d', ''):
-                    v = dict(s=v['s'], rmin=raw, rmax=raw, r0=raw, r1=raw, dmin=raw, dmax=raw)
+                    full = v; v = dict(s=v['s'], rmin=raw, rmax=raw, r0=raw, r1=raw, dmin=raw, dmax=raw)
                 elif (page, off) in RANGE_FIX:
                     a, z = RANGE_FIX[(page, off)]; v = dict(v, rmin=a, rmax=z, r0=a, r1=z, dmin=a, dmax=z)
                 elif v['s'] == 2 and 'MinMax' in b and rec.get('d') in MINMAX_2B:
                     v = dict(v, rmin=0, rmax=MINMAX_2B[rec['d']], r0=0, r1=MINMAX_2B[rec['d']], dmin=0, dmax=MINMAX_2B[rec['d']])
-                out['params'].append(make(dict(p=page, o=off, b=b, **rec), v, raw))
+                rd = dict(p=page, o=off, b=b, **rec)
+                out['params'].append(with_exp(make(rd, v, raw), rd, full, raw))
 
     for sec in root.find('System'):
         a1 = hx(sec.get('value'))
@@ -173,9 +192,11 @@ def main(src, outp):
                 if v is None: continue
                 raw = smem.get((a1, lin))
                 if v['s'] == 2 and raw is not None: raw = raw * 128 + smem.get((a1, lin + 1), 0)
+                full = None
                 if (a1, a2, a3) in UNUSED_SYS and raw is not None:
-                    v = dict(s=v['s'], rmin=raw, rmax=raw, r0=raw, r1=raw, dmin=raw, dmax=raw)
-                q = make(dict(a=[0, a1, a2, a3], b=b, **texts(p)), v, raw)
+                    full = v; v = dict(s=v['s'], rmin=raw, rmax=raw, r0=raw, r1=raw, dmin=raw, dmax=raw)
+                rd = dict(a=[0, a1, a2, a3], b=b, **texts(p))
+                q = with_exp(make(rd, v, raw), rd, full, raw)
                 q.setdefault('s', 1)
                 out['system'].append(q)
 

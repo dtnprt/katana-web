@@ -15,6 +15,7 @@ export const hex = u => [...u].map(b => b.toString(16).padStart(2, '0')).join(' 
 export const rng = p => [p.lo + p.ofs, p.hi + p.ofs];
 export const unit = p => (p.u || '').replace(/^raw$/, '').trim();
 
+const XP_TIP = ' — EXPERIMENTAL: not used by the KATANA MkII firmware';
 export function label(p) {
   if (p.n && !/^\s*$/.test(p.n)) return p.n;
   const nm = (p.rn || '').toLowerCase().replace(/_/g, ' ');
@@ -43,7 +44,7 @@ export function knob(p, io, { lab, fmt, curve = 1, size } = {}) {
   const pt = el('i', { className: 'pt' }), arc = el('i', { className: 'arc' });
   const dial = el('div', { className: 'dial' }, arc, pt);
   const v = el('div', { className: 'v' });
-  const root = el('div', { className: 'knob' + (size ? ' ' + size : ''), tabIndex: 0, title: `${label(p)} — double-click: default, Shift: fine` },
+  const root = el('div', { className: 'knob' + (size ? ' ' + size : '') + (p.xp ? ' xp' : ''), tabIndex: 0, title: `${label(p)} — double-click: default, Shift: fine${p.xp ? XP_TIP : ''}` },
     el('div', { className: 'lbl' }, lab ?? label(p)), dial, v);
   let cur = lo, timer = null;
   const t = raw => Math.pow(clamp((raw - lo) / ((hi - lo) || 1), 0, 1), 1 / curve);
@@ -74,11 +75,11 @@ export function knob(p, io, { lab, fmt, curve = 1, size } = {}) {
 
 // ---- Switch (toggle look) -----------------------------------------------------
 export function toggle(p, io, { lab, on = 'ON', off = 'OFF' } = {}) {
-  const b = el('button', { className: 'tgl', title: label(p) });
+  const b = el('button', { className: 'tgl' + (p.xp ? ' xp' : ''), title: label(p) + (p.xp ? XP_TIP : '') });
   const set = v => { b.classList.toggle('on', !!v); b.textContent = v ? on : off; b.setAttribute('aria-pressed', !!v); };
   b.onclick = () => { const n = io.get(p) ? 0 : 1; set(n); io.set(p, n); };
   io.watch(p, () => set(io.get(p)));
-  return lab === null ? b : el('div', { className: 'ctl-sw' }, el('div', { className: 'lbl' }, lab ?? label(p)), b);
+  return lab === null ? b : el('div', { className: 'ctl-sw' + (p.xp ? ' xp' : '') }, el('div', { className: 'lbl' }, lab ?? label(p)), b);
 }
 
 // ---- Select -----------------------------------------------------------------
@@ -87,7 +88,7 @@ const arrangers = new WeakMap();
 export const setArrange = (p, fn) => p && arrangers.set(p, fn);
 const SEP = '──────────────';
 export function select(p, io, { lab, cls = '' } = {}) {
-  const s = el('select', { className: 'sel ' + cls, title: label(p) });
+  const s = el('select', { className: 'sel ' + cls + (p.xp ? ' xp' : ''), title: label(p) + (p.xp ? XP_TIP : '') });
   const fill = cur => {
     const list = (arrangers.get(p) || (x => x))(options(p, cur));
     s.replaceChildren(...list.map(o => o ? el('option', { value: o[0], textContent: o[1] }) : el('option', { disabled: true, textContent: SEP })));
@@ -96,7 +97,7 @@ export function select(p, io, { lab, cls = '' } = {}) {
   s.onchange = () => io.set(p, +s.value);
   fill(p.init + p.ofs);
   io.watch(p, () => { const cur = io.get(p); if (![...s.options].some(o => !o.disabled && +o.value === cur)) fill(cur); s.value = cur; });
-  return lab === null ? s : el('div', { className: 'ctl-sel' }, el('div', { className: 'lbl' }, lab ?? label(p)), s);
+  return lab === null ? s : el('div', { className: 'ctl-sel' + (p.xp ? ' xp' : '') }, el('div', { className: 'lbl' }, lab ?? label(p)), s);
 }
 
 // ---- Row for list views (all parameters, system) --------------------------------
@@ -126,6 +127,7 @@ export function row(p, io) {
   }
   const r = el('div', { className: 'row' }, lab, input, val);
   if (p.fixed) { r.classList.add('fixed'); input.disabled = true; }
+  if (p.xp) { r.classList.add('xp'); r.title = label(p) + XP_TIP; }
   r.dataset.q = `${label(p)} ${p.g || ''} ${p.d || ''} ${p.rn || ''}`.toLowerCase();
   return r;
 }
