@@ -140,6 +140,7 @@ def main():
     ap.add_argument('--types', help='amp type numbers to try instead of --set, e.g. 20,21,23')
     ap.add_argument('--eq', help='start values bass,middle,treble,presence (0-100), e.g. from the profile notes')
     ap.add_argument('--gain', type=int, default=70, help='start gain for the amp type scan')
+    ap.add_argument('--ns-threshold', type=int, default=15, help='noise suppressor threshold for the final patch')
     ap.add_argument('--ts', help='tube screamer in front from the start: drive,tone,level (tone -50..50)')
     ap.add_argument('--di', default=str(ROOT / 'reamp/di_take2.wav'))
     ap.add_argument('--start', type=float, default=3.0); ap.add_argument('--len', type=float, default=15.0)
@@ -233,6 +234,7 @@ def main():
                             best = (d, dict(cur, **{k: v}))
                 cur = dict(best[1])
     # graphic EQ: undo what is left over, octave by octave (twice, measured each time)
+    rig.set(**cur)
     fit = np.zeros(len(GEQ))
     rest = np.array(min(log, key=lambda l: l['dist'])['bands'])           # what the best take still misses
     for _ in range(2):
@@ -251,8 +253,14 @@ def main():
     cur = dict(best[1])
     if cur.get('geq'):
         rig.geq(cur['geq'])
+    for lin, v in ((5 * 128 + 0x67, a.ns_threshold), (5 * 128 + 0x68, 30)):   # noise suppressor: gentle threshold
+        K.send(K.dt1(K.tmp_addr(lin), [v]), rig.port); time.sleep(0.03)
     cur['ns'] = 1                                                            # final: noise suppressor on
     d, mic = trial(**cur)
+    if d > best[0] + 0.3:                                                    # it eats the playing: leave it off
+        print(f'noise suppressor changes the sound (dist {d:.2f} vs {best[0]:.2f}): left off', flush=True)
+        cur['ns'] = 0
+        d, mic = trial(**cur)
     m.write_wav(out / 'katana_best.wav', (mic / np.abs(mic).max() * 0.5)[:, None], FS)
     m.write_wav(out / 'target.wav', (tgt / np.abs(tgt).max() * 0.5)[:, None], FS)
     if rig.room is not None:
