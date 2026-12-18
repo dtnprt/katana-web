@@ -105,6 +105,10 @@ class Rig:
         ref = x[:, REF_CH]
         if np.abs(ref).max() < 1e-4:
             raise RuntimeError('loopback channel 10 is silent: set Scarlett capture 10 to PCM 4 (amixer cset numid=47 20)')
+        want, got = 20 * np.log10(np.abs(self.di).max()), 20 * np.log10(np.abs(ref).max())
+        if abs(got - want) > 1.0:
+            raise RuntimeError(f'out 4 plays {got:.1f} dBFS instead of {want:.1f}: someone changed the Scarlett volume '
+                               '(desktop slider)? Set channels 1-4 of the Scarlett sink back to 100%.')
         a = self.di[:4 * FS]; b = ref[:len(a) + 4 * FS]          # locate the excerpt in the loopback
         nf = 1 << int(np.ceil(np.log2(len(a) + len(b))))
         k = int(np.argmax(np.fft.irfft(np.fft.rfft(b, nf) * np.conj(np.fft.rfft(a, nf)), nf)[:len(b) - len(a)]))
