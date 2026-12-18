@@ -1,10 +1,12 @@
-"""Amp-to-amp comparison take: play a mono WAV on Scarlett out 4 at a given peak level, record all inputs, align via loopback (In 10), save aligned 1/2/5."""
+#!/usr/bin/env python3
+"""Amp-to-amp comparison take through the real cab.
 
-Usage: python3 tools/ab_take.py <mono.wav> <peak dBFS> <out dir>
-A = NAM (amp only) rendered with nam_render.py, played into POWER AMP IN (TS plug, INPUT empty);
-B = the DI played through the reamp box into the KATANA patch (Global EQ off for a fair comparison).
-Writes room_mb7.wav, e906.wav, lineout.wav aligned to the played signal.
-import sys, json, numpy as np
+Plays a mono WAV on Scarlett out 4 at a given peak level, records all inputs, aligns via the loopback
+(In 10) and writes room_mb7.wav, e906.wav, lineout.wav.
+  python3 tools/ab_take.py <mono.wav> <peak dBFS> <out dir>
+A = NAM (amp only, rendered with nam_render.py) into POWER AMP IN (TS plug, INPUT empty);
+B = the DI through the reamp box into the KATANA patch (Global EQ off for a fair comparison).
+"""
 sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
 import katana_match as km, ir_measure as m
 from pathlib import Path
