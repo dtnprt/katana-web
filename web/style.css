@@ -217,3 +217,17 @@ dialog.dlg footer { display: flex; justify-content: flex-end; gap: 8px; padding:
   .app { grid-template-columns: 1fr; } .patches { display: none; }
   .brand small { display: none; } #nav button { padding: 0 8px; }
 }
+
+/* ---- Vertical faders (graphic EQ) ---- */
+.eqbank { display: flex; gap: 2px; justify-content: space-between; max-width: 560px; padding: 8px 0 4px; }
+.fader { flex: 1 1 0; min-width: 28px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fader .v { font: 10px var(--mono); color: var(--accent); white-space: nowrap; min-height: 1.2em; }
+.fader .slot { position: relative; height: 140px; display: flex; justify-content: center; }
+.fader .slot::before { content: ''; position: absolute; left: 3px; right: 3px; top: 50%; height: 1px; background: var(--line2); pointer-events: none; }
+.fader input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 100%; margin: 0; cursor: ns-resize; }
+.fader .lbl { font-size: 10px; color: var(--muted); white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.fader.dis { opacity: .35; }
+details.card .eqbank { border-top: 1px solid rgba(255,255,255,.04); margin-top: 4px; }
+.ampsel { display: flex; gap: 8px; align-items: center; }
+.ampsel button.tgl { min-width: 0; font-size: 11px; letter-spacing: .08em; }
+.ampsel button.tgl:disabled { opacity: .35; }

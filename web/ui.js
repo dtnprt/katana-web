@@ -1,4 +1,4 @@
-// Small DOM helpers and controls (knob, switch, select, slider).
+// Small DOM helpers and controls (knob, switch, select, slider, fader).
 // Each control gets a parameter object p from katana_mk2.json and a memory adapter:
 //   io = { get(p) → raw value, set(p, raw), watch(p, fn) }
 export const $ = id => document.getElementById(id);
@@ -82,12 +82,20 @@ export function toggle(p, io, { lab, on = 'ON', off = 'OFF' } = {}) {
 }
 
 // ---- Select -----------------------------------------------------------------
+// Optional per-parameter option order: fn([[value, label]]) → same list, null = separator line
+const arrangers = new WeakMap();
+export const setArrange = (p, fn) => p && arrangers.set(p, fn);
+const SEP = '──────────────';
 export function select(p, io, { lab, cls = '' } = {}) {
   const s = el('select', { className: 'sel ' + cls, title: label(p) });
-  const fill = cur => { s.replaceChildren(...options(p, cur).map(([v, l]) => el('option', { value: v, textContent: l }))); s.value = cur; };
+  const fill = cur => {
+    const list = (arrangers.get(p) || (x => x))(options(p, cur));
+    s.replaceChildren(...list.map(o => o ? el('option', { value: o[0], textContent: o[1] }) : el('option', { disabled: true, textContent: SEP })));
+    s.value = cur;
+  };
   s.onchange = () => io.set(p, +s.value);
-  io.watch(p, () => { const cur = io.get(p); if (![...s.options].some(o => +o.value === cur)) fill(cur); s.value = cur; });
   fill(p.init + p.ofs);
+  io.watch(p, () => { const cur = io.get(p); if (![...s.options].some(o => !o.disabled && +o.value === cur)) fill(cur); s.value = cur; });
   return lab === null ? s : el('div', { className: 'ctl-sel' }, el('div', { className: 'lbl' }, lab ?? label(p)), s);
 }
 
@@ -121,6 +129,25 @@ export function row(p, io) {
   r.dataset.q = `${label(p)} ${p.g || ''} ${p.d || ''} ${p.rn || ''}`.toLowerCase();
   return r;
 }
+
+// ---- Vertical fader (graphic EQ bands) -------------------------------------------
+export const isBand = p => /\bGEQ\d?:/.test(p.d || '');
+export const isEqGain = p => isBand(p) || (/\bPEQ\d?:/.test(p.d || '') && unit(p) === 'dB');
+export function fader(p, io, { lab } = {}) {
+  const [lo, hi] = rng(p);
+  const input = el('input', { type: 'range', min: lo, max: hi, step: 1, title: `${label(p)} — double-click: default` });
+  const v = el('div', { className: 'v' });
+  let t = null;
+  const show = () => { v.textContent = display(p, +input.value).replace(/\s*dB$/, ''); };
+  input.oninput = () => { show(); clearTimeout(t); t = setTimeout(() => io.set(p, +input.value), 15); };
+  input.ondblclick = () => { input.value = p.init + p.ofs; input.oninput(); };
+  if (p.fixed) input.disabled = true;
+  io.watch(p, () => { input.value = io.get(p); show(); });
+  return el('div', { className: 'fader' + (p.fixed ? ' dis' : '') }, v, el('div', { className: 'slot' }, input),
+    el('div', { className: 'lbl', title: label(p) }, lab ?? label(p).replace(/khz$/i, 'k').replace(/hz$/i, '').replace(/ ?gain$/i, '')));
+}
+// Bank of faders; ioOf(p) → memory adapter for each parameter
+export const faderBank = (ps, ioOf) => el('div', { className: 'eqbank', title: 'dB' }, ps.map(p => fader(p, ioOf(p))));
 
 // Matching panel control for the parameter kind
 export function auto(p, io, opts = {}) {

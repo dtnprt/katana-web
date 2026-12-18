@@ -1,6 +1,6 @@
 // KATANA MkII · Web Tone Studio – application (editor, signal chain, librarian, system, tools)
 import * as K from './katana.js';
-import { $, el, hex, knob, toggle, select, row, auto, label, display, dialog, confirmDlg, promptDlg, toast } from './ui.js';
+import { $, el, hex, knob, toggle, select, row, auto, isBand, isEqGain, faderBank, setArrange, label, display, dialog, confirmDlg, promptDlg, toast } from './ui.js';
 import { BLOCKS, HIDDEN, VAR_NAMES, VAR_COLORS, blockParams } from './fx.js';
 import { renderChain, CHAIN_NAMES, configOf, isStandard, orderOf, TABLE, keyOf } from './chain.js';
 import * as F from './files.js';
@@ -195,13 +195,51 @@ function renderEditor() {
   else m.append(listView([...Array(16).keys()], () => true, false));
 }
 
+// ---- Amp type: panel amps ([CLEAN] …) with a VARIANT switch (Var [Clean] …), sneaky amps below a line ----
+const PANEL_ORDER = ['ACOUSTIC', 'CLEAN', 'CRUNCH', 'LEAD', 'BROWN'];
+let ampCache = null;
+function AMPS() {
+  if (ampCache?.p === P(0, 0x21)) return ampCache;
+  const p = P(0, 0x21), e = p.e.filter(([, l]) => l), nm = l => l.replace(/^Var\s*/i, '').replace(/[[\]]/g, '').trim().toUpperCase();
+  const base = e.filter(([, l]) => /^\[/.test(l)), vars = e.filter(([, l]) => /^Var\b/i.test(l));
+  const a = { p, label: new Map(e), varOf: new Map(), baseOf: new Map(),
+    panel: base.sort((x, y) => PANEL_ORDER.indexOf(nm(x[1])) - PANEL_ORDER.indexOf(nm(y[1]))).map(([v]) => v),
+    sneaky: e.filter(([, l]) => !l.includes('[')).map(([v]) => v) };
+  for (const [v, l] of base) { const m = vars.find(x => nm(x[1]) === nm(l)); if (m) { a.varOf.set(v, m[0]); a.baseOf.set(m[0], v); } }
+  return ampCache = a;
+}
+const titleCase = t => t.toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase());
+function ampName(v, { mark = false } = {}) {
+  const a = AMPS(), b = a.baseOf.get(v) ?? v, l = a.label.get(b) ?? `Value ${b}`;
+  const n = /^\[/.test(l) ? titleCase(l.replace(/[[\]]/g, '')) : l;
+  return a.baseOf.has(v) ? `${n} (Variant)` : mark && a.sneaky.includes(v) ? `${n} (Sneaky)` : n;
+}
+function ampTypeCtl(io, { lab = 'AMP TYPE', cls = 'big' } = {}) {
+  const a = AMPS(), p = a.p;
+  const opt = v => el('option', { value: v, textContent: ampName(v, { mark: true }) });
+  const s = el('select', { className: 'sel ' + cls, title: label(p) },
+    a.panel.map(opt), el('option', { disabled: true, textContent: '──────────────' }), a.sneaky.map(opt));
+  const sw = el('button', { className: 'tgl', textContent: 'VARIANT', title: 'Variant of the panel amp (like the VARIATION button on the amp)' });
+  const isVar = () => a.baseOf.has(io.get(p));
+  s.onchange = () => { const b = +s.value; io.set(p, isVar() && a.varOf.has(b) ? a.varOf.get(b) : b); };
+  sw.onclick = () => { const v = io.get(p), b = a.baseOf.get(v) ?? v; if (a.varOf.has(b)) { io.set(p, a.baseOf.has(v) ? b : a.varOf.get(b)); sw.dispatchEvent(new Event('change', { bubbles: true })); } };
+  io.watch(p, () => {
+    const v = io.get(p), b = a.baseOf.get(v) ?? v;
+    if (![...s.options].some(o => !o.disabled && +o.value === b)) s.append(opt(b));
+    s.value = b; sw.disabled = !a.varOf.has(b);
+    sw.classList.toggle('on', a.baseOf.has(v)); sw.setAttribute('aria-pressed', a.baseOf.has(v));
+  });
+  const ctl = el('div', { className: 'ampsel' }, s, sw);
+  return lab === null ? ctl : el('div', { className: 'ctl-sel' }, el('div', { className: 'lbl' }, lab), ctl);
+}
+
 function ampSection() {
   const k = (pg, o, lab, opts) => P(pg, o) ? knob(P(pg, o), tio, { lab, ...opts }) : null;
   return el('section', { className: 'sect' },
     el('header', {}, el('h2', {}, 'AMPLIFIER'), el('span', { className: 'sp' }),
       el('button', { className: 'small', textContent: 'All amp parameters →', onclick: () => selectBlock(0x02) })),
     el('div', { className: 'in' }, el('div', { className: 'ctlrow' },
-      select(P(0, 0x21), tio, { lab: 'AMP TYPE', cls: 'big' }),
+      ampTypeCtl(tio),
       k(0, 0x22, 'GAIN', { size: 'lg' }), k(0, 0x28, 'VOLUME', { size: 'lg' }),
       el('div', { className: 'div' }),
       k(0, 0x24, 'BASS'), k(0, 0x25, 'MIDDLE'), k(0, 0x26, 'TREBLE'), k(0, 0x27, 'PRESENCE'),
@@ -239,6 +277,7 @@ function chainStore() {
       if (!def.type) return '';
       const p = P(...def.type), v = rawAt(S.client.mem, p);
       if (def.key === 'eq1' || def.key === 'eq2') return v ? 'GRAPHIC' : 'PARAMETRIC';
+      if (def.key === 'amp') return ampName(v);
       return display(p, v);
     },
     toggle: def => { const p = P(...def.sw); setParam(p, tio.get(p) ? 0 : 1); },
@@ -295,13 +334,16 @@ function renderFx() {
     const b = el('button', { className: vi === i ? 'on' : '', title: n, onclick: () => setVariation(def, i) }); b.style.setProperty('--c', VAR_COLORS[i]); return b;
   })));
   if (typeP) {
-    const t = select(typeP, tio, { lab: null, cls: 'big' });
+    const t = def.key === 'amp' ? ampTypeCtl(tio, { lab: null }) : select(typeP, tio, { lab: null, cls: 'big' });
     t.addEventListener('change', () => setTimeout(renderFx, 30));
     head.append(t);
   }
   if (def.layer && vi < 3) head.append(el('span', { className: 'lbl' }, 'RV/DD2 MODE'), select(P(...def.layer[vi]), tio, { lab: null }));
   const body = el('div', { className: 'in' });
-  body.append(main.length ? el('div', { className: 'fxgrid' }, main.map(p => auto(p, tio))) : el('p', { className: 'muted' }, 'No further parameters for this type.'));
+  const bands = main.filter(isBand), rest = main.filter(p => !isBand(p));
+  if (rest.length) body.append(el('div', { className: 'fxgrid' }, rest.map(p => auto(p, tio))));
+  if (bands.length) body.append(faderBank(bands, () => tio));
+  if (!main.length) body.append(el('p', { className: 'muted' }, 'No further parameters for this type.'));
   if (more.length) body.append(el('details', { className: 'more' }, el('summary', {}, `More parameters (${more.length}) – other types / advanced`),
     el('div', { className: 'cards', style: 'margin-top:10px' }, groupCards(more, true))));
   host.replaceChildren(el('section', { className: 'sect' }, el('header', {}, head), body));
@@ -457,7 +499,8 @@ async function renderSystem() {
     for (const p of items) { const n = p.b.match(/\((\d)\)/); const c = (p.g || p.b) + (n ? ` ${n[1]}` : ''); (cards.get(c) || cards.set(c, []).get(c)).push(p); }
     wrap.append(el('h3', { className: 'secttl' }, g), el('div', { className: 'cards' }, [...cards].map(([c, ps]) =>
       el('details', { className: 'card', open: true }, el('summary', {}, c, el('span', { className: 'cnt' }, ps.length)),
-        el('div', { className: 'body' }, ps.map(p => row(p, wrapSys(p))))))));
+        el('div', { className: 'body' }, ps.filter(p => !isEqGain(p)).map(p => row(p, wrapSys(p))),
+          ...[ps.filter(p => isEqGain(p) && !isBand(p)), ps.filter(isBand)].map(b => b.length ? faderBank(b, wrapSys) : null))))));
   }
   m.replaceChildren(el('div', { className: 'phead' }, el('span', { className: 'slot' }, 'SYSTEM'), el('span', { className: 'muted' }, 'Changes take effect immediately and apply to all patches.')),
     el('div', { className: 'toolbar' },
@@ -518,6 +561,12 @@ $('btnWrite').onclick = () => S.connected && writeDialog();
   try { S.DATA = await (await fetch('data/katana_mk2.json')).json(); }
   catch { $('main').replaceChildren(el('section', { className: 'welcome' }, el('h1', {}, 'Data missing'), el('p', {}, 'web/data/katana_mk2.json is missing. Run tools/build_data.sh once (see README).'))); return; }
   S.BY = new Map(S.DATA.params.map(p => [key(p), p]));
+  // Amp type in plain lists: panel amps, their variants, a line, then the sneaky amps
+  setArrange(P(0, 0x21), list => {
+    const a = AMPS(), at = v => a.panel.indexOf(a.baseOf.get(v) ?? v) + (a.baseOf.has(v) ? 10 : 0);
+    const panel = list.filter(([v]) => at(v) >= 0).sort((x, y) => at(x[0]) - at(y[0])), rest = list.filter(([v]) => at(v) < 0);
+    return [...panel.map(([v]) => [v, ampName(v)]), ...(rest.length ? [null] : []), ...rest.map(([v]) => [v, ampName(v, { mark: true })])];
+  });
   const q = new URLSearchParams(location.search);
   if (q.get('view')) S.view = q.get('view');
   if (q.get('sub')) S.sub = q.get('sub');
