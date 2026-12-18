@@ -24,7 +24,7 @@ import katana_sysex as K
 FS = 48000
 SINK = 'alsa_output.usb-Focusrite_Scarlett_8i6_USB_F8AT5VH2510C43-00.pro-output-0'
 SRC = 'alsa_input.usb-Focusrite_Scarlett_8i6_USB_F8AT5VH2510C43-00.pro-input-0'
-OUT_CH, MIC_CH, REF_CH = 3, 0, 9           # 0-based: out 4, in 1 (mic), capture 10 (loopback PCM 4)
+OUT_CH, REF_CH = 3, 9                      # 0-based: out 4, capture 10 (loopback PCM 4)
 NAM_PYTHON = os.environ.get('NAM_PYTHON', '/tmp/claude-1000/s/050052874653/scratchpad/namenv/bin/python')
 DATA = json.load(open(ROOT / 'web/data/katana_mk2.json'))
 AMP = {24: 'Lead', 23: 'Brown', 31: 'Lead (Variant)', 32: 'Brown (Variant)', 4: 'HiGain Stack', 6: 'Extreme Lead',
@@ -34,7 +34,10 @@ SETS = {'high': [24, 23, 31, 32, 4, 6, 7, 21, 22, 16],
         'crunch': [11, 30, 23, 32, 18, 13, 3, 2, 12, 10],
         'clean': [8, 29, 9, 0, 12, 11, 30]}
 PRM = {'type': 0x21, 'gain': 0x22, 'bass': 0x24, 'middle': 0x25, 'treble': 0x26, 'presence': 0x27, 'volume': 0x28,
-       'boost': 0x10, 'btype': 0x11, 'bdrive': 0x12, 'blevel': 0x17, 'ns': 5 * 128 + 0x66}
+       'boost': 0x10, 'btype': 0x11, 'bdrive': 0x12, 'blevel': 0x17, 'ns': 5 * 128 + 0x66,
+       'eq2': 0x60, 'eq2sel': 0x61}
+GEQ = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]       # EQ 2, graphic mode: raw 24 = 0 dB, ±24 dB
+GEQ_ADDR = 0x6D
 OFF = {5 * 128 + 0x62: 0, 5 * 128 + 0x66: 0, 0x40: 0, 0x60: 0, 128: 0, 384: 0, 640: 0, 672: 0, 704: 0, 720: 0,
        6 * 128 + 0x14: 0, 6 * 128 + 0x16: 0}         # loop, NS, EQ1/2, MOD, FX, delays, reverb, pedal FX, solo, contour
 SLOTS = {'PANEL': 0, 'A1': 1, 'A2': 2, 'A3': 3, 'A4': 4, 'B1': 5, 'B2': 6, 'B3': 7, 'B4': 8}
@@ -70,8 +73,9 @@ def distance(a, b):
 
 
 class Rig:
-    def __init__(self, di, out):
+    def __init__(self, di, out, mic_ch, room_ch=None):
         self.di, self.out, self.n, self.state = di, out, 0, {}
+        self.mic_ch, self.room_ch, self.room = mic_ch, room_ch, None
         seq = np.concatenate([np.zeros(FS), di, np.zeros(FS // 2)])
         play = np.zeros((len(seq), 6)); play[:, OUT_CH] = seq
         self.play = out / 'play.wav'; m.write_wav(self.play, play, FS)
@@ -79,6 +83,10 @@ class Rig:
 
     def set(self, **kv):
         for k, v in kv.items():
+            if k == 'geq':
+                if v != self.state.get('geq'):
+                    self.geq(v)
+                continue
             if self.state.get(k) != v:
                 K.send(K.dt1(K.tmp_addr(PRM[k]), [int(v)]), self.port); time.sleep(0.04)
                 self.state[k] = v
@@ -100,11 +108,23 @@ class Rig:
         a = self.di[:4 * FS]; b = ref[:len(a) + 4 * FS]          # locate the excerpt in the loopback
         nf = 1 << int(np.ceil(np.log2(len(a) + len(b))))
         k = int(np.argmax(np.fft.irfft(np.fft.rfft(b, nf) * np.conj(np.fft.rfft(a, nf)), nf)[:len(b) - len(a)]))
-        return x[k:k + len(self.di), MIC_CH]
+        if self.room_ch is not None:
+            self.room = x[k:k + len(self.di), self.room_ch]
+        return x[k:k + len(self.di), self.mic_ch]
+
+    def geq(self, gains):
+        """EQ 2 as graphic EQ with these dB per band (post amp in the default chain)."""
+        raw = [int(np.clip(round(g), -24, 24)) + 24 for g in gains]
+        self.set(eq2sel=1)
+        K.send(K.dt1(K.tmp_addr(GEQ_ADDR), raw + [24]), self.port); time.sleep(0.05)
+        self.set(eq2=1)
+        self.state['geq'] = [r - 24 for r in raw]
 
 
 def label(st):
     s = f"{AMP.get(st['type'], st['type']):16s} g{st['gain']:3d} b{st['bass']} m{st['middle']} t{st['treble']} p{st['presence']}"
+    if any(st.get('geq') or []):
+        s += ' geq[' + ' '.join(f'{v:+d}' for v in st['geq']) + ']'
     if st.get('boost'):
         s += f" +{ {1: 'CleanBoost', 12: 'TS', 0: 'MidBoost'}.get(st['btype'], st['btype'])} d{st['bdrive']}"
     return s
@@ -121,6 +141,10 @@ def main():
     ap.add_argument('--start', type=float, default=3.0); ap.add_argument('--len', type=float, default=15.0)
     ap.add_argument('--boost', type=float, default=10.0, help='DI playback gain in dB')
     ap.add_argument('--volume', type=int, default=30); ap.add_argument('--out')
+    ap.add_argument('--mic-ch', type=int, default=2, help='Scarlett input with the cab mic (1-based)')
+    ap.add_argument('--room-ch', type=int, help='Scarlett input with a room mic at the listening position (recorded, not matched)')
+    ap.add_argument('--refine-only', action='store_true',
+                    help='keep the amp settings now in the temp patch, only fit the graphic EQ')
     a = ap.parse_args()
     out = Path(a.out or ROOT / 'reamp' / ('match_' + re.sub(r'[^A-Za-z0-9]+', '_', a.name).strip('_').lower()))
     out.mkdir(parents=True, exist_ok=True)
@@ -142,10 +166,11 @@ def main():
     s0, s1 = int(a.start * FS), int((a.start + a.len) * FS)
     tgt, di = tgt[s0:s1], di[s0:s1] * 10 ** (a.boost / 20)
     T = features(tgt)
-    rig = Rig(di, out)
-    for lin, v in OFF.items():                                # neutral surroundings: effects, loop, NS off
-        K.send(K.dt1(K.tmp_addr(lin), [v]), rig.port); time.sleep(0.03)
-    rig.state.update(ns=0)
+    rig = Rig(di, out, a.mic_ch - 1, a.room_ch - 1 if a.room_ch else None)
+    if not a.refine_only:
+        for lin, v in OFF.items():                            # neutral surroundings: effects, loop, NS off
+            K.send(K.dt1(K.tmp_addr(lin), [v]), rig.port); time.sleep(0.03)
+        rig.state.update(ns=0, eq2=0)
     log = []
 
     def trial(**kv):
@@ -162,35 +187,63 @@ def main():
         json.dump(log, open(out / 'log.json', 'w'), indent=1)
         return d, mic
 
-    base = dict(gain=70, bass=50, middle=50, treble=50, presence=50, volume=a.volume, boost=0, btype=12, bdrive=20, blevel=75)
-    res = {t: trial(**dict(base, type=t))[0] for t in SETS[a.set]}           # amp type
-    top = sorted(res, key=res.get)[:2]
-    best = (min(res.values()), dict(base, type=top[0]))
-    for t in top:                                                            # gain
-        for g in (40, 55, 85, 100):
-            d, _ = trial(**dict(base, type=t, gain=g))
-            if d < best[0]:
-                best = (d, dict(base, type=t, gain=g))
-    if best[1]['gain'] >= 85:                                                # booster in front, if gain runs out
-        for bt, bd in ((12, 20), (12, 50), (1, 60)):
-            for g in (70, 100):
-                cand = dict(best[1], boost=1, btype=bt, bdrive=bd, gain=g)
-                d, _ = trial(**cand)
+    if a.refine_only:                                                        # start from the temp patch as it is
+        tm = K.read_patch(DATA['blocks'])
+        cur = {k: tm[PRM[k]] for k in PRM}
+        rig.state.update(cur)
+        cur.pop('eq2', None); cur.pop('eq2sel', None)
+        best = (trial()[0], dict(cur))
+    else:
+        base = dict(gain=70, bass=50, middle=50, treble=50, presence=50, volume=a.volume, boost=0, btype=12, bdrive=20, blevel=75)
+        res = {t: trial(**dict(base, type=t))[0] for t in SETS[a.set]}           # amp type
+        top = sorted(res, key=res.get)[:2]
+        best = (min(res.values()), dict(base, type=top[0]))
+        for t in top:                                                            # gain
+            for g in (40, 55, 85, 100):
+                d, _ = trial(**dict(base, type=t, gain=g))
                 if d < best[0]:
-                    best = (d, cand)
-    cur = dict(best[1])
-    for k in ('bass', 'middle', 'treble', 'presence'):                       # EQ, one control at a time
-        for step in (25, 12, 6):
-            for v in (cur[k] - step, cur[k] + step):
-                if 0 <= v <= 100:
-                    d, _ = trial(**dict(cur, **{k: v}))
+                    best = (d, dict(base, type=t, gain=g))
+        if best[1]['gain'] >= 85:                                                # booster in front, if gain runs out
+            for bt, bd in ((12, 20), (12, 50), (1, 60)):
+                for g in (70, 100):
+                    cand = dict(best[1], boost=1, btype=bt, bdrive=bd, gain=g)
+                    d, _ = trial(**cand)
                     if d < best[0]:
-                        best = (d, dict(cur, **{k: v}))
-            cur = dict(best[1])
+                        best = (d, cand)
+        cur = dict(best[1])
+        for k in ('bass', 'middle', 'treble', 'presence'):                       # EQ, one control at a time
+            for step in (25, 12, 6):
+                for v in (cur[k] - step, cur[k] + step):
+                    if 0 <= v <= 100:
+                        d, _ = trial(**dict(cur, **{k: v}))
+                        if d < best[0]:
+                            best = (d, dict(cur, **{k: v}))
+                cur = dict(best[1])
+    # graphic EQ: undo what is left over, octave by octave (twice, measured each time)
+    fit = np.zeros(len(GEQ))
+    rest = np.array(min(log, key=lambda l: l['dist'])['bands'])           # what the best take still misses
+    for _ in range(2):
+        for i, c in enumerate(GEQ):
+            sel = [j for j, b in enumerate(CENTERS) if c / 2 ** 0.5 <= b < c * 2 ** 0.5]
+            if sel and c <= 4000:                              # mic + cab carry little above ~5 kHz
+                fit[i] -= 0.8 * np.mean(rest[sel])
+        fit = np.clip(np.round(fit), -12, 12)
+        rig.geq(fit)
+        d, _ = trial()
+        if d < best[0]:
+            best = (d, dict(cur, geq=[int(v) for v in fit]))
+        rest = np.array(log[-1]['bands'])
+    if not best[1].get('geq'):
+        rig.set(eq2=0); rig.state['geq'] = []
+    cur = dict(best[1])
+    if cur.get('geq'):
+        rig.geq(cur['geq'])
     cur['ns'] = 1                                                            # final: noise suppressor on
     d, mic = trial(**cur)
     m.write_wav(out / 'katana_best.wav', (mic / np.abs(mic).max() * 0.5)[:, None], FS)
     m.write_wav(out / 'target.wav', (tgt / np.abs(tgt).max() * 0.5)[:, None], FS)
+    if rig.room is not None:
+        m.write_wav(out / 'katana_best_room.wav', (rig.room / np.abs(rig.room).max() * 0.5)[:, None], FS)
 
     # 2) save: whole temp patch -> .tsl (and optionally a user channel)
     mem = K.read_patch(DATA['blocks'])
