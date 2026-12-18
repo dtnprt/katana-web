@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KATANA MkII · Free patches</title>
+<meta name="description" content="Free BOSS KATANA MkII patches (.tsl), matched to Neural Amp Modeler captures by reamping through a real cabinet.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%2333d6ff' stroke-width='2.4'/%3E%3Cpath d='M8 8V2.6' stroke='%2333d6ff' stroke-width='2.4'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0e0f11; --panel: #1b1e22; --panel2: #23272c; --line: rgba(255,255,255,.10); --line2: rgba(255,255,255,.18);
+  --text: #e9ecef; --muted: rgba(233,236,239,.6); --accent: #33d6ff; --warn: #ffb02e;
+  --font: "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", "Noto Sans", system-ui, sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 var(--font); }
+a { color: var(--accent); }
+header { display: flex; align-items: center; gap: 24px; padding: 0 20px; height: 56px; background: #08090a; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.brand b { font-size: 22px; letter-spacing: .22em; font-weight: 800; font-style: italic; }
+.brand span { color: var(--accent); font-weight: 700; font-size: 15px; letter-spacing: .08em; }
+.brand small { color: var(--muted); letter-spacing: .25em; font-size: 10px; margin-left: 8px; }
+header nav { margin-left: auto; display: flex; gap: 18px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+header nav a { text-decoration: none; }
+main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: .02em; }
+h1 span { color: var(--accent); }
+h2 { font-size: 20px; margin: 40px 0 12px; }
+.lead { color: var(--muted); max-width: 70ch; margin: 0 0 8px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-top: 28px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.card h3 { margin: 0; font-size: 22px; }
+.tag { display: inline-block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #001018; background: var(--accent);
+  border-radius: 3px; padding: 1px 6px; margin-right: 6px; font-weight: 700; vertical-align: middle; }
+.tag.alt { background: var(--panel2); color: var(--text); border: 1px solid var(--line2); font-weight: 400; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+.mono { font-family: var(--mono); font-size: 13px; }
+.dl { align-self: flex-start; margin-top: auto; background: var(--accent); color: #001018; font-weight: 700; text-decoration: none;
+  letter-spacing: .08em; text-transform: uppercase; font-size: 13px; padding: 9px 16px; border-radius: 3px; }
+.dl:hover { background: #6fe3ff; }
+.note { background: var(--panel); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 3px; max-width: 80ch; }
+table { border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+th, td { border: 1px solid var(--line); padding: 4px 10px; text-align: center; }
+th { color: var(--muted); font-weight: 400; }
+ol li, ul li { margin: 4px 0; }
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding: 20px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>KATANA</b><span>MkII</span><small>FREE PATCHES</small></div>
+  <nav><a href="../">Web Tone Studio</a><a href="https://github.com/dtnprt/katana-web" target="_blank" rel="noopener">Source</a></nav>
+</header>
+
+<main>
+  <h1>Free patches for the <span>KATANA MkII</span></h1>
+  <p class="lead">Each patch is matched to a <a href="https://www.neuralampmodeler.com/" target="_blank" rel="noopener">Neural Amp Modeler</a> (NAM)
+    capture from <a href="https://www.tone3000.com/" target="_blank" rel="noopener">TONE3000</a>. The same guitar DI track was reamped through
+    the KATANA and a real cabinet, recorded with a close mic and a room mic, and compared with the capture. Then the patch was adjusted until
+    both sounded alike, by measurement and by ear.</p>
+  <p class="lead">Free to download. The patches are .tsl files for BOSS Tone Studio or the
+    <a href="../">Web Tone Studio</a>.</p>
+
+  <div class="cards">
+    <article class="card">
+      <h3>Deluxe Reverb</h3>
+      <div><span class="tag">Clean</span><span class="tag alt">amp-to-amp match</span></div>
+      <dl>
+        <dt>Amp</dt><dd>Natural Clean · Gain 70 · Bass 69 · Middle 50 · Treble 50 · Presence 50</dd>
+        <dt>Booster</dt><dd>off</dd>
+        <dt>EQ 1</dt><dd>graphic, after the amp: 125 Hz −3 · 250 +1.5 · 500 −2.5 · 1k +2 · 2k −2 · 4k +5.5 · 8k −1.5 dB</dd>
+        <dt>Reference</dt><dd>NAM capture “Fender_Deluxe_Reverb_Head_2” (amp only) by <b>Andertons</b>:
+          <a href="https://www.tone3000.com/tones/fender-deluxe-reverb-73666" target="_blank" rel="noopener">TONE3000 page</a></dd>
+        <dt>Method</dt><dd>The capture played into the KATANA's power amp (POWER AMP IN) vs. the patch, both through the same
+          cabinet and mics. Remaining difference within ±2 dB from 80 Hz to 6.3 kHz.</dd>
+      </dl>
+      <a class="dl" href="Deluxe_Reverb.tsl" download>Download .tsl</a>
+    </article>
+
+    <article class="card">
+      <h3>Mesa RecF OD808</h3>
+      <div><span class="tag">High gain</span><span class="tag alt">matched + by ear</span></div>
+      <dl>
+        <dt>Amp</dt><dd>R-Fier Vintage · Gain 60 · Bass 43 · Middle 44 · Treble 85 · Presence 46</dd>
+        <dt>Booster</dt><dd>Tubescreamer · Drive 20 · Tone 0 · Level 80</dd>
+        <dt>EQ</dt><dd>EQ 2 before the amp and EQ 1 after it, both graphic (see the patch memo)</dd>
+        <dt>Reference</dt><dd>NAM capture “MES DRECF RD Gain2 BAL O808 CAB” (amp + 4x12 V30 cab) by <b>amalgamaudio</b>:
+          <a href="https://www.tone3000.com/tones/mesa-boogie-dual-rectifier-rev-f-red-channel-od808-high-gain-106343" target="_blank" rel="noopener">TONE3000 page</a></dd>
+        <dt>Method</dt><dd>Matched to the capture through a measured cabinet response, then fine-tuned by ear (treble, 4 kHz).</dd>
+      </dl>
+      <a class="dl" href="Mesa_RecF_OD808.tsl" download>Download .tsl</a>
+    </article>
+  </div>
+
+  <h2>Before you load them</h2>
+  <div class="note">
+    <p style="margin-top:0">These patches were tuned on a <b>KATANA MkII head into a closed-back 1x12</b>, plus a Global EQ that makes this
+      small cabinet sound more like a Mesa 4x12 with Celestion V30s. Your cabinet will sound different, so treat the patches as a
+      starting point and adjust Treble and Presence to taste.</p>
+    <p style="margin-bottom:0">The Global EQ used (graphic, SYSTEM → GLOBAL EQ). On a 4x12 with V30s, leave the Global EQ flat instead.</p>
+    <table>
+      <tr><th>31</th><th>62</th><th>125</th><th>250</th><th>500</th><th>1k</th><th>2k</th><th>4k</th><th>8k</th><th>16k</th><th>Hz</th></tr>
+      <tr class="mono"><td>0</td><td>−3</td><td>−6</td><td>−1</td><td>−2</td><td>0</td><td>+2</td><td>+7</td><td>+5</td><td>0</td><td>dB</td></tr>
+    </table>
+  </div>
+
+  <h2>How to load a patch</h2>
+  <ol>
+    <li><b>Web Tone Studio:</b> open the <a href="../">editor</a>, connect, go to LIBRARIAN and click <b>Import</b> on the channel you want
+      to overwrite.</li>
+    <li><b>BOSS Tone Studio:</b> LIBRARIAN → import the .tsl as a liveset, then drag the patch onto a channel.</li>
+  </ol>
+  <p>Back up the channel first: importing overwrites it. The files are for the <b>KATANA MkII</b> only.</p>
+
+  <h2>Credits</h2>
+  <ul>
+    <li>Reference tones: the NAM captures by Andertons and amalgamaudio on TONE3000. The captures are not included here; get them
+      from their creators.</li>
+    <li>Guitar DI test tracks: TONE3000 test inputs (MIT license).</li>
+    <li>Brand and model names only describe which amp a patch imitates. This project is not affiliated with Roland/BOSS, Fender,
+      Mesa/Boogie, Maxon or TONE3000.</li>
+  </ul>
+</main>
+
+<footer>
+  Patches free to use. Made with the <a href="https://github.com/dtnprt/katana-web" target="_blank" rel="noopener">KatanaWeb</a> tools (GPL v3).
+  Support: <a href="https://ko-fi.com/datenpirat" target="_blank" rel="noopener">ko-fi.com/datenpirat</a>
+</footer>
+</body>
+</html>
