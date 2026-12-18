@@ -2,3 +2,7 @@
 /data/
 tools/__pycache__/
 /screenshots/
+# Local measurements, recordings and third-party NAM profiles
+/ir/
+/reamp/
+/NAM/

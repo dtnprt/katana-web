@@ -53,12 +53,12 @@ def write_wav(path, data, fs, bits=24):
     full = (1 << (bits - 1)) - 1
     q = np.clip(np.round(data * full), -full - 1, full).astype('<i4')
     raw = q.view(np.uint8).reshape(-1, 4)[:, :3].tobytes() if bits == 24 else q.astype('<i2').tobytes()
-    with wave.open(path, 'wb') as w:
+    with wave.open(str(path), "wb") as w:
         w.setnchannels(data.shape[1]); w.setsampwidth(bits // 8); w.setframerate(fs); w.writeframes(raw)
 
 
 def read_wav(path):
-    with wave.open(path, 'rb') as w:
+    with wave.open(str(path), 'rb') as w:
         n, ch, sw, fs = w.getnframes(), w.getnchannels(), w.getsampwidth(), w.getframerate()
         b = w.readframes(n)
     if sw == 4: x = np.frombuffer(b, '<i4').astype(np.float64) / 2 ** 31
