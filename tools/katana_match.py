@@ -170,6 +170,8 @@ def main():
     if not a.refine_only:
         for lin, v in OFF.items():                            # neutral surroundings: effects, loop, NS off
             K.send(K.dt1(K.tmp_addr(lin), [v]), rig.port); time.sleep(0.03)
+        for lin, v in ((0x14, 50), (0x18, 0)):              # booster tone flat, no direct mix
+            K.send(K.dt1(K.tmp_addr(lin), [v]), rig.port); time.sleep(0.03)
         rig.state.update(ns=0, eq2=0)
     log = []
 
@@ -194,18 +196,18 @@ def main():
         cur.pop('eq2', None); cur.pop('eq2sel', None)
         best = (trial()[0], dict(cur))
     else:
-        base = dict(gain=70, bass=50, middle=50, treble=50, presence=50, volume=a.volume, boost=0, btype=12, bdrive=20, blevel=75)
+        base = dict(gain=70, bass=50, middle=50, treble=50, presence=50, volume=a.volume, boost=0, btype=12, bdrive=10, blevel=80)
         res = {t: trial(**dict(base, type=t))[0] for t in SETS[a.set]}           # amp type
         top = sorted(res, key=res.get)[:2]
         best = (min(res.values()), dict(base, type=top[0]))
         for t in top:                                                            # gain
-            for g in (40, 55, 85, 100):
+            for g in (40, 55, 85):                                      # past ~85 it gets muddy by ear
                 d, _ = trial(**dict(base, type=t, gain=g))
                 if d < best[0]:
                     best = (d, dict(base, type=t, gain=g))
-        if best[1]['gain'] >= 85:                                                # booster in front, if gain runs out
-            for bt, bd in ((12, 20), (12, 50), (1, 60)):
-                for g in (70, 100):
+        if a.set == 'high' or best[1]['gain'] >= 85:    # tube screamer in front: tighter lows (as most high-gain captures)
+            for bt, bd in ((12, 10), (12, 30), (1, 60)):
+                for g in (60, 75, 85):
                     cand = dict(best[1], boost=1, btype=bt, bdrive=bd, gain=g)
                     d, _ = trial(**cand)
                     if d < best[0]:
