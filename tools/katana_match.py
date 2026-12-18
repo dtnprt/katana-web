@@ -29,7 +29,9 @@ NAM_PYTHON = os.environ.get('NAM_PYTHON', '/tmp/claude-1000/s/050052874653/scrat
 DATA = json.load(open(ROOT / 'web/data/katana_mk2.json'))
 AMP = {24: 'Lead', 23: 'Brown', 31: 'Lead (Variant)', 32: 'Brown (Variant)', 4: 'HiGain Stack', 6: 'Extreme Lead',
        7: 'Core Metal', 21: 'R-Fier Modern', 22: 'T-Amp Lead', 16: 'BG Lead', 20: 'R-Fier Vintage',
-       30: 'Crunch (Variant)', 11: 'Crunch', 18: 'MS-1959 I', 13: 'VO Drive', 8: 'Clean', 9: 'Clean Twin', 29: 'Clean (Variant)'}
+       30: 'Crunch (Variant)', 11: 'Crunch', 18: 'MS-1959 I', 13: 'VO Drive', 8: 'Clean', 9: 'Clean Twin', 29: 'Clean (Variant)',
+       0: 'Natural Clean', 2: 'Combo Crunch', 3: 'Stack Crunch', 10: 'Pro Crunch', 12: 'Deluxe Crunch', 14: 'VO Lead',
+       15: 'Match Drive', 17: 'BG Drive', 19: 'MS-1959 I+II', 5: 'Power Drive'}
 SETS = {'high': [24, 23, 31, 32, 4, 6, 7, 21, 22, 16],
         'crunch': [11, 30, 23, 32, 18, 13, 3, 2, 12, 10],
         'clean': [8, 29, 9, 0, 12, 11, 30]}
@@ -128,7 +130,7 @@ class Rig:
 
 
 def label(st):
-    s = f"{AMP.get(st['type'], st['type']):16s} g{st['gain']:3d} b{st['bass']} m{st['middle']} t{st['treble']} p{st['presence']}"
+    s = f"{str(AMP.get(st['type'], st['type'])):16s} g{st['gain']:3d} b{st['bass']} m{st['middle']} t{st['treble']} p{st['presence']}"
     if any(st.get('geq') or []):
         s += ' geq[' + ' '.join(f'{v:+g}' for v in st['geq']) + ']'
     if st.get('boost'):
