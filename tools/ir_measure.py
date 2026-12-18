@@ -57,8 +57,29 @@ def write_wav(path, data, fs, bits=24):
         w.setnchannels(data.shape[1]); w.setsampwidth(bits // 8); w.setframerate(fs); w.writeframes(raw)
 
 
+def _read_float_wav(path):
+    """IEEE float WAV (format 3, e.g. many IRs), which the wave module refuses."""
+    import struct
+    d = open(path, 'rb').read(); i = 12; ch = fs = bits = None
+    while i + 8 <= len(d):
+        cid, size = d[i:i + 4], struct.unpack('<I', d[i + 4:i + 8])[0]
+        if cid == b'fmt ':
+            _, ch, fs, _, _, bits = struct.unpack('<HHIIHH', d[i + 8:i + 24])
+        elif cid == b'data':
+            x = np.frombuffer(d[i + 8:i + 8 + size], '<f4' if bits == 32 else '<f8').astype(np.float64)
+            return x.reshape(-1, ch), fs
+        i += 8 + size + (size & 1)
+    raise ValueError('no data chunk')
+
+
 def read_wav(path):
-    with wave.open(str(path), 'rb') as w:
+    try:
+        w = wave.open(str(path), 'rb')
+    except wave.Error as e:
+        if 'format: 3' in str(e):
+            return _read_float_wav(path)
+        raise
+    with w:
         n, ch, sw, fs = w.getnframes(), w.getnchannels(), w.getsampwidth(), w.getframerate()
         b = w.readframes(n)
     if sw == 4: x = np.frombuffer(b, '<i4').astype(np.float64) / 2 ** 31
