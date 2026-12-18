@@ -35,9 +35,11 @@ SETS = {'high': [24, 23, 31, 32, 4, 6, 7, 21, 22, 16],
         'clean': [8, 29, 9, 0, 12, 11, 30]}
 PRM = {'type': 0x21, 'gain': 0x22, 'bass': 0x24, 'middle': 0x25, 'treble': 0x26, 'presence': 0x27, 'volume': 0x28,
        'boost': 0x10, 'btype': 0x11, 'bdrive': 0x12, 'btone': 0x14, 'blevel': 0x17, 'ns': 5 * 128 + 0x66,
-       'eq2': 0x60, 'eq2sel': 0x61}
-GEQ = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]       # EQ 2, graphic mode: raw 24 = 0 dB, ±24 dB
-GEQ_ADDR = 0x6D
+       'eq1': 0x40, 'eq1sel': 0x41}
+# Graphic EQ in EQ 1, which sits after the amp (EQ 2 is always right before the amp on the MkII).
+# Raw 0..48 = -12..+12 dB in 0.5 dB steps.
+GEQ = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+GEQ_ADDR = 0x4D
 OFF = {5 * 128 + 0x62: 0, 5 * 128 + 0x66: 0, 0x40: 0, 0x60: 0, 128: 0, 384: 0, 640: 0, 672: 0, 704: 0, 720: 0,
        6 * 128 + 0x14: 0, 6 * 128 + 0x16: 0}         # loop, NS, EQ1/2, MOD, FX, delays, reverb, pedal FX, solo, contour
 SLOTS = {'PANEL': 0, 'A1': 1, 'A2': 2, 'A3': 3, 'A4': 4, 'B1': 5, 'B2': 6, 'B3': 7, 'B4': 8}
@@ -117,18 +119,18 @@ class Rig:
         return x[k:k + len(self.di), self.mic_ch]
 
     def geq(self, gains):
-        """EQ 2 as graphic EQ with these dB per band (post amp in the default chain)."""
-        raw = [int(np.clip(round(g), -24, 24)) + 24 for g in gains]
-        self.set(eq2sel=1)
+        """EQ 1 as graphic EQ (after the amp) with these dB per band, 0.5 dB steps."""
+        raw = [int(np.clip(round(g * 2), -24, 24)) + 24 for g in gains]
+        self.set(eq1sel=1)
         K.send(K.dt1(K.tmp_addr(GEQ_ADDR), raw + [24]), self.port); time.sleep(0.05)
-        self.set(eq2=1)
-        self.state['geq'] = [r - 24 for r in raw]
+        self.set(eq1=1)
+        self.state['geq'] = [(r - 24) / 2 for r in raw]
 
 
 def label(st):
     s = f"{AMP.get(st['type'], st['type']):16s} g{st['gain']:3d} b{st['bass']} m{st['middle']} t{st['treble']} p{st['presence']}"
     if any(st.get('geq') or []):
-        s += ' geq[' + ' '.join(f'{v:+d}' for v in st['geq']) + ']'
+        s += ' geq[' + ' '.join(f'{v:+g}' for v in st['geq']) + ']'
     if st.get('boost'):
         s += f" +{ {1: 'CleanBoost', 12: 'TS', 0: 'MidBoost'}.get(st['btype'], st['btype'])} d{st['bdrive']}"
     return s
@@ -181,7 +183,7 @@ def main():
             K.send(K.dt1(K.tmp_addr(lin), [v]), rig.port); time.sleep(0.03)
         for lin, v in ((0x14, 50), (0x18, 0)):              # booster tone flat, no direct mix
             K.send(K.dt1(K.tmp_addr(lin), [v]), rig.port); time.sleep(0.03)
-        rig.state.update(ns=0, eq2=0)
+        rig.state.update(ns=0, eq1=0)
     log = []
 
     def trial(**kv):
@@ -202,7 +204,7 @@ def main():
         tm = K.read_patch(DATA['blocks'])
         cur = {k: tm[PRM[k]] for k in PRM}
         rig.state.update(cur)
-        cur.pop('eq2', None); cur.pop('eq2sel', None)
+        cur.pop('eq1', None); cur.pop('eq1sel', None)
         best = (trial()[0], dict(cur))
     else:
         base = dict(gain=a.gain, bass=50, middle=50, treble=50, presence=50, volume=a.volume,
@@ -246,14 +248,14 @@ def main():
             sel = [j for j, b in enumerate(CENTERS) if c / 2 ** 0.5 <= b < c * 2 ** 0.5]
             if sel and c <= 4000:                              # mic + cab carry little above ~5 kHz
                 fit[i] -= 0.8 * np.mean(rest[sel])
-        fit = np.clip(np.round(fit), -12, 12)
+        fit = np.clip(np.round(fit * 2) / 2, -12, 12)
         rig.geq(fit)
         d, _ = trial()
         if d < best[0]:
-            best = (d, dict(cur, geq=[int(v) for v in fit]))
+            best = (d, dict(cur, geq=[float(v) for v in fit]))
         rest = np.array(log[-1]['bands'])
     if not best[1].get('geq'):
-        rig.set(eq2=0); rig.state['geq'] = []
+        rig.set(eq1=0); rig.state['geq'] = []
     cur = dict(best[1])
     if cur.get('geq'):
         rig.geq(cur['geq'])
